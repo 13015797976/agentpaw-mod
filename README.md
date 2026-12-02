@@ -18,9 +18,43 @@ hook/              注入到宿主工具（Codex 等）的 hook
 assets/            角色 GIF、图标、音效等静态资源
 ```
 
+## 环境依赖
+
+- Windows 10/11
+- Node.js 22+
+- **PowerShell 7（`pwsh`）** —— 必装
+
+### 为什么必须要 PowerShell 7
+
+WorkBuddy 的 hooks 配置是 `"shell": "powershell"`，WorkBuddy 在 Windows 上会调用 **`pwsh`**（PowerShell 7）执行；系统自带的 `powershell.exe`（5.1）不算。没装 `pwsh` 时，WorkBuddy 会报：
+
+```
+UserPromptSubmit operation blocked by hook:
+[$env:ELECTRON_RUN_AS_NODE='1'; & 'D:\WorkMeow\WorkMeow.exe' '...workbuddy-hook.js' 'UserPromptSubmit']:
+Hook execution failed: spawn pwsh ENOENT
+```
+
+结果是每条消息都被 hook 拦掉、发不出去。
+
+安装：
+
+```powershell
+winget install --id Microsoft.PowerShell -e --source winget
+```
+
+或打开 Microsoft Store 搜索 “PowerShell” 安装。
+
+验证：
+
+```powershell
+pwsh -v
+```
+
+装完重启 WorkBuddy 即可。
+
 ## 本地运行
 
-需要 Windows 10/11 + Node.js 22+。
+需要 Windows 10/11 + Node.js 22+（以及上面提到的 PowerShell 7）。
 
 ```bash
 npm install
