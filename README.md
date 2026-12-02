@@ -6,6 +6,18 @@ Windows 桌面宠物 + AI 编程助手伴侣：多角色切换、自定义 GIF�
 > 上游：https://github.com/vista-zhangg/agentpaw
 > 原版权声明见仓库根目录 `LICENSE`（Copyright (c) 2026 myunwang / vista-zhang），请保留。
 
+## 直接运行（免安装，推荐）
+
+不想折腾环境的话，直接下载运行版：
+
+1. 打开 [Releases](https://github.com/13015797976/agentpaw-mod/releases/latest)
+2. 下载 `WorkMeow-1.9.12-win64.zip`（约 158 MB）
+3. 解压 → 得到 `WorkMeow` 文件夹 → 双击 `WorkMeow.exe`
+
+不用装 Node / npm，解压即用。
+
+> **为什么仓库里没有 exe**：`WorkMeow.exe` 有 225 MB，加上 dll、`resources.pak` 等整个 Electron 运行时约 370 MB。GitHub 单文件上限 100 MB，放不进 git 仓库，所以按惯例把运行版放在 Releases 附件里。仓库里是源码（343 个文件），适合改代码；只想用就直接下上面的 zip。
+
 ## 目录结构
 
 ```
