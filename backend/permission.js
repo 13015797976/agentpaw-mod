@@ -21,9 +21,10 @@ const PASSTHROUGH_TOOLS = new Set([
   'TaskCreate', 'TaskUpdate', 'TaskGet', 'TaskList', 'TaskStop', 'TaskOutput',
 ]);
 
-// Resolve a hair before CC's own 600s hook timeout so a forgotten bubble lets
-// CC fall back to its in-terminal prompt instead of hanging.
-const AUTO_CLOSE_MS = 8 * 60 * 1000;
+// Resolve well before CC's own 600s hook timeout so a forgotten bubble lets CC
+// fall back to its in-terminal prompt instead of leaving the tool call hanging.
+// 8 分钟等于「用户离开一趟回来终端还是没反应」；3 分钟足够点卡，也让回落够快。
+const AUTO_CLOSE_MS = 3 * 60 * 1000;
 
 // AskUserQuestion (elicitation): Claude Code sends it through the same
 // PermissionRequest HTTP hook with tool_input.questions[]. We answer it by

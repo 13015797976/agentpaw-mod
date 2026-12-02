@@ -10,6 +10,24 @@ function privateProject() {
   return t('privacy.project');
 }
 
+// 授权/提问卡不能跟着隐私模式一起消失：桌宠常常是 Claude Code 唯一的作答入口，
+// 卡一旦被清空，hook 会一直挂到超时才回落终端（表现为「点了工具没反应」）。
+// 所以只遮蔽「内容」，保留决策结构（options / permId / allowInput）。
+// kind='ask'（AskUserQuestion）例外：答案要按原问题文本回填（permission.js
+// buildElicitationUpdatedInput 按 question 匹配），遮掉问题就等于答非所问，
+// 因此只替换项目名。
+function maskChoice(choice) {
+  if (!choice || typeof choice !== 'object') return null;
+  // 只有「不答就会卡住调用方」的卡片才保留：perm / plan / ask。
+  // continue（模型输出预览 + 去回复）没有决策语义，隐私模式下照旧整张隐藏，
+  // 否则等于把模型正文直接摊在共享屏幕上。
+  if (choice.kind !== 'perm' && choice.kind !== 'plan' && choice.kind !== 'ask') return null;
+  const base = { ...choice, project: privateProject() };
+  if (choice.kind === 'ask') return base;
+  if (choice.kind === 'plan') return { ...base, question: t('privacy.pendingPlan') };
+  return { ...base, question: t('privacy.pendingPerm') };
+}
+
 function protectStats(stats, enabled) {
   if (!stats || typeof stats !== 'object') return stats;
   const privacyMode = enabled === true;
@@ -21,11 +39,11 @@ function protectStats(stats, enabled) {
       project: privateProject(),
       alias: '',
       op: null,
-      choice: null,
+      choice: maskChoice(session.choice),
     }))
     : [];
   const actions = Array.isArray(stats.actions)
-    ? stats.actions.map((action) => ({ ...action, choice: null }))
+    ? stats.actions.map((action) => ({ ...action, choice: maskChoice(action.choice) }))
     : [];
   const lastOps = Array.isArray(stats.lastOps)
     ? stats.lastOps.map((op) => ({
@@ -55,7 +73,7 @@ function protectEvent(event, enabled) {
   const safe = {
     ...event,
     project: privateProject(),
-    choice: null,
+    choice: maskChoice(event.choice),
   };
 
   if (event.kind === 'operation') {

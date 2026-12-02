@@ -106,29 +106,73 @@ function readDisk() {
   } catch { return { ...DEFAULTS }; }
 }
 
+// 严格读盘：文件不存在 = 全新安装（合法，返回默认值）；文件存在但读不出来或
+// 解析失败 = 数据风险，必须抛错。绝不能把它当成默认值再写回去——那会把用户
+// 其余设置整份覆盖掉（磁盘满、AV 锁文件、手工改坏 JSON 时都会走到这里）。
+function readDiskStrict() {
+  let raw;
+  try {
+    raw = fs.readFileSync(CONFIG_PATH, 'utf8');
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return { ...DEFAULTS };
+    throw err;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    const e = new Error(`config.json 解析失败: ${err && err.message}`);
+    e.code = 'ECONFIGPARSE';
+    throw e;
+  }
+  const value = sanitize(parsed);
+  try { fs.chmodSync(CONFIG_PATH, 0o600); } catch {}
+  return value;
+}
+
+function writeAtomic(value) {
+  fs.mkdirSync(CONFIG_DIR, { recursive: true });
+  const tmp = path.join(CONFIG_DIR, `.config.${process.pid}.${Date.now()}.tmp`);
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2), { encoding: 'utf8', mode: 0o600 });
+  fs.renameSync(tmp, CONFIG_PATH);
+  try { fs.chmodSync(CONFIG_PATH, 0o600); } catch {}
+}
+
 function load() {
   if (!cache) cache = readDisk();
   return cache;
 }
 
-function save(partial) {
+// 写盘并如实汇报结果。调用方（设置页 IPC）必须看 ok，不能看返回值里的字段
+// ——内存态永远带着刚提交的补丁，用它判断成功等于永远成功。
+function saveChecked(partial) {
+  let base;
+  try {
+    base = readDiskStrict();
+  } catch (err) {
+    return { ok: false, error: 'read', config: cache || { ...DEFAULTS }, cause: err };
+  }
   // Another process can toggle integrations while the app is running. Merge
   // against disk, not the in-process cache, so a later window-position save
   // cannot silently re-enable hooks that the CLI just uninstalled.
-  cache = sanitize({ ...readDisk(), ...partial });
+  const next = sanitize({ ...base, ...partial });
   try {
-    fs.mkdirSync(CONFIG_DIR, { recursive: true });
-    const tmp = path.join(CONFIG_DIR, `.config.${process.pid}.${Date.now()}.tmp`);
-    fs.writeFileSync(tmp, JSON.stringify(cache, null, 2), { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(tmp, CONFIG_PATH);
-    try { fs.chmodSync(CONFIG_PATH, 0o600); } catch {}
-  } catch {}
-  return cache;
+    writeAtomic(next);
+  } catch (err) {
+    cache = next; // 内存里先生效，UI 不至于跳回去；但 ok=false 让设置页能提示
+    return { ok: false, error: 'write', config: next, cause: err };
+  }
+  cache = next;
+  return { ok: true, error: null, config: next };
+}
+
+function save(partial) {
+  return saveChecked(partial).config;
 }
 
 function get() { return load(); }
 function reload() { cache = readDisk(); return cache; }
 
 module.exports = {
-  get, reload, save, sanitize, CONFIG_PATH, DEFAULTS, DEFAULT_XIABAN_TIMES, isClockTime,
+  get, reload, save, saveChecked, sanitize, CONFIG_PATH, DEFAULTS, DEFAULT_XIABAN_TIMES, isClockTime,
 };

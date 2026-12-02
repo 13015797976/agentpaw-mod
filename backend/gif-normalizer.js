@@ -2,7 +2,22 @@
 
 const fs = require('fs');
 const path = require('path');
-const sharp = require('sharp');
+// sharp 是原生模块：ABI / 平台 / 打包遗漏任一不匹配都会在 require 时抛
+// MODULE_NOT_FOUND 或加载失败。它只服务「导入自定义 GIF」这一个功能，不该
+// 出现在启动链上——否则桌宠本体都起不来（双击没反应，只能看控制台）。
+// 改成首次真正需要时再加载，失败也只是一次可读的导入错误。
+let sharpModule = null;
+function getSharp() {
+  if (sharpModule) return sharpModule;
+  try {
+    sharpModule = require('sharp');
+  } catch (err) {
+    const e = new GifImportError('sharp-unavailable', '图片处理组件（sharp）加载失败，暂时无法导入 GIF；其它功能不受影响');
+    e.cause = err;
+    throw e;
+  }
+  return sharpModule;
+}
 
 const TARGET_SIZE = 120;
 const PADDING = 7;
@@ -195,8 +210,9 @@ async function normalizeGif(sourcePath, options = {}) {
 
   let metadata;
   try {
-    metadata = await sharp(sourcePath, { animated: true, failOn: 'warning', limitInputPixels: MAX_DECODED_PIXELS }).metadata();
-  } catch {
+    metadata = await getSharp()(sourcePath, { animated: true, failOn: 'warning', limitInputPixels: MAX_DECODED_PIXELS }).metadata();
+  } catch (err) {
+    if (err instanceof GifImportError) throw err; // sharp 本身没装好，别伪装成「文件损坏」
     throw new GifImportError('decode-failed', 'GIF 解码失败，文件可能已损坏或使用了不兼容的编码');
   }
   const width = Number(metadata.width);
@@ -212,9 +228,10 @@ async function normalizeGif(sourcePath, options = {}) {
 
   let decoded;
   try {
-    decoded = await sharp(sourcePath, { animated: true, failOn: 'warning', limitInputPixels: MAX_DECODED_PIXELS })
+    decoded = await getSharp()(sourcePath, { animated: true, failOn: 'warning', limitInputPixels: MAX_DECODED_PIXELS })
       .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  } catch {
+  } catch (err) {
+    if (err instanceof GifImportError) throw err;
     throw new GifImportError('decode-failed', 'GIF 帧读取失败，文件可能已损坏');
   }
   const data = Buffer.from(decoded.data);
@@ -243,8 +260,8 @@ async function normalizeGif(sourcePath, options = {}) {
   const outputFrames = [];
   for (let page = 0; page < pages; page++) {
     const cropped = cropFrame(data, page * frameStride, width, bounds);
-    const resized = await sharp(cropped, { raw: { width: bounds.width, height: bounds.height, channels: 4 } })
-      .resize(targetWidth, targetHeight, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+    const resized = await getSharp()(cropped, { raw: { width: bounds.width, height: bounds.height, channels: 4 } })
+      .resize(targetWidth, targetHeight, { fit: 'fill', kernel: getSharp().kernel.lanczos3 })
       .raw().toBuffer();
     const target = Buffer.alloc(TARGET_SIZE * TARGET_SIZE * 4);
     placeFrame(target, resized, targetWidth, targetHeight, left, top);
@@ -253,7 +270,7 @@ async function normalizeGif(sourcePath, options = {}) {
 
   let encoded;
   try {
-    encoded = await sharp(Buffer.concat(outputFrames), {
+    encoded = await getSharp()(Buffer.concat(outputFrames), {
       raw: { width: TARGET_SIZE, height: TARGET_SIZE * pages, channels: 4, pageHeight: TARGET_SIZE },
     }).gif({
       loop: Number.isInteger(metadata.loop) ? metadata.loop : 0,

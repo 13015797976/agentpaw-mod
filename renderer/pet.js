@@ -821,6 +821,11 @@ function movePetDuringDrag(gesture, e, targetX, targetY) {
 }
 
 // 从快照重建队列（多任务都在、且标明项目）
+// 授权/提问是「阻塞调用方」的卡片：Claude Code 的 hook 会一直挂着等回答。
+// 静音（notificationsMuted）只该作用于通知类事项，不能把这类卡也一起吞掉，
+// 否则静音某个项目 = 该项目的工具调用永远等不到决定。
+const isBlockingChoice = (c) => !!c && (c.kind === 'perm' || c.kind === 'plan' || c.kind === 'ask');
+
 function refreshAsk(stats) {
   // 记事本行动中心开着时，事项在那里处理，别再另弹选项面板抢窗口
   if (actionPopOpen) { hideAsk(); return; }
@@ -828,7 +833,7 @@ function refreshAsk(stats) {
     ? stats.actions
     : (stats.sessions || []).filter((x) => (x.state === 'waiting' || x.state === 'needsinput') && x.choice);
   const items = actionSource
-    .filter((x) => !x.notificationsMuted)
+    .filter((x) => !x.notificationsMuted || isBlockingChoice(x.choice))
     .map((x) => x.choice)
     .filter(Boolean)
     .filter((c) => (c.options && c.options.length) || c.allowInput);

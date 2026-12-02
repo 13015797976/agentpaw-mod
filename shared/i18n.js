@@ -196,6 +196,9 @@
     'privacy.hiddenDetail': '详情已隐藏',
     'privacy.newMessage': '收到一条新消息',
     'privacy.enabled': '隐私模式已开启',
+    // 隐私模式不隐藏授权卡（否则唯一的作答入口没了），只隐藏卡上的内容。
+    'privacy.pendingPerm': '隐私模式下内容已隐藏：可直接允许/拒绝，或去终端处理',
+    'privacy.pendingPlan': '隐私模式下方案内容已隐藏：可批准/打回，或去终端查看',
 
     // ── tool labels ─────────────────────────────────────────────────────────
     'tool.Edit': '编辑文件',

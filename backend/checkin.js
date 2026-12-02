@@ -25,7 +25,11 @@ const { STATE_DIR } = require('./paths');
 
 const STATE_PATH = path.join(STATE_DIR, 'checkin-state.json');
 const HISTORY_LIMIT = 200;
-const DEFAULT_SETTINGS = { enabled: true, hour: 9, minute: 30 };
+// 默认关闭：这是「代替用户操作第三方账号每日领取」的自动化，不该在用户没做过
+// 任何选择的情况下自己跑起来（首次安装就带凭据请求厂商接口，风险和条款责任都
+// 落在用户身上）。已有 checkin-state.json 的老用户会沿用文件里存着的 enabled，
+// 不受这次默认值调整影响。
+const DEFAULT_SETTINGS = { enabled: false, hour: 9, minute: 30 };
 const TICK_MS = 60 * 1000;          // 每分钟看一眼到没到点
 const FIRST_TICK_MS = 90 * 1000;    // 启动后 90s 做第一次判断（等网络/客户端就绪）
 const RETRY_MS = 10 * 60 * 1000;    // 失败后 10 分钟重试

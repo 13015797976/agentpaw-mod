@@ -54,6 +54,18 @@ function createInstaller(cfg) {
     fs.renameSync(tmp, SETTINGS_PATH);
   }
 
+  // 首次安装会改用户全局配置。出问题时用户手上没有任何可回滚的快照
+  // （以前只有卸载才备份）。这里在第一次写入前留一份原文，之后不覆盖。
+  function backupOnce() {
+    const backup = `${SETTINGS_PATH}.pet-original.bak`;
+    try {
+      if (fs.existsSync(backup)) return backup;
+      if (!fs.existsSync(SETTINGS_PATH)) return null;
+      fs.copyFileSync(SETTINGS_PATH, backup);
+      return backup;
+    } catch { return null; }
+  }
+
   function commandHook(event) {
     return {
       type: 'command',
@@ -142,6 +154,7 @@ function createInstaller(cfg) {
       result[r]++;
     }
 
+    backupOnce();
     writeAtomic(settings);
     const runtime = hookRuntime.readHookRuntime();
     return { ...result, runner: runtime && runtime.executable };

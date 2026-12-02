@@ -297,11 +297,12 @@ function buildPetStats(snapshot, pendingPermissions, metering, opts) {
   // PermissionRequest can arrive before its first state event. Keep every
   // request in a first-class list so neither case disappears in the renderer.
   for (const perm of pendingPermissions || []) {
-    const entry = entryById.get(perm.sessionId) || null;
-    // 已知但不在展示名册里的会话（claude/codex/opencode）不进宠物的待办队列；
-    // 尚无会话档案的请求保留（首个状态事件可能还没落地）。
-    const known = allEntryById.get(perm.sessionId) || null;
-    if (known && !isDisplayTool(shortKey(known.agentId))) continue;
+    // 展示名册（DISPLAY_TOOLS）只约束「会话行」；待授权是决策 UI，不能跟着过滤。
+    // 桌宠常常是唯一能作答的入口：Claude Code 的 hook 会一直挂着等这个决定。
+    // 之前按名册跳过非展示工具的请求，结果 4 秒一次的 PET_STATS 用 actions 重建
+    // 队列（renderer/pet.js refreshAsk）时把卡片刷掉，请求挂到超时才回落终端。
+    // 项目名优先取可见会话，其次取任何已知会话（claude 等）的 cwd/标题。
+    const entry = entryById.get(perm.sessionId) || allEntryById.get(perm.sessionId) || null;
     let choice;
     let state;
     let reason;

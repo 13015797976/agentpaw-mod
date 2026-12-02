@@ -240,19 +240,45 @@ function persistPos(b) {
   config.save({ petPosition: { x: b.x, y: b.y } });
 }
 
+// 历史坐标可能来自已拔掉的外接屏、改过的分辨率或缩放。直接拿来建窗，宠物会
+// 落在屏幕外，用户只能手改 config.json 才找得回来。校验一次可见性：
+// 窗口中心落在哪个显示器的工作区，就夹到那个工作区；一个都不落 → 返回 null，
+// 由调用方回落到默认位置。
+function clampPetOrigin(pos) {
+  if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return null;
+  let displays = [];
+  try { displays = screen.getAllDisplays(); } catch { return null; }
+  if (!Array.isArray(displays) || !displays.length) return null;
+  const cx = pos.x + BASE_W / 2;
+  const cy = pos.y + BASE_H / 2;
+  const host = displays.find((d) => {
+    const wa = d && d.workArea;
+    return !!wa && cx >= wa.x && cx < wa.x + wa.width && cy >= wa.y && cy < wa.y + wa.height;
+  });
+  if (!host) return null;
+  const wa = host.workArea;
+  const maxX = Math.max(wa.x, wa.x + wa.width - BASE_W);
+  const maxY = Math.max(wa.y, wa.y + wa.height - BASE_H);
+  return {
+    x: Math.min(Math.max(Math.round(pos.x), wa.x), maxX),
+    y: Math.min(Math.max(Math.round(pos.y), wa.y), maxY),
+  };
+}
+
 function makePetWindow(agent) {
   agent = 'all'; // 单宠：忽略入参，恒为合并宠
   const c = config.get();
   const saved = c.petPosition;
-  let x, y;
-  if (saved) { x = saved.x; y = saved.y; }
-  else {
+  let origin = clampPetOrigin(saved);
+  const positionWasOffscreen = !!saved && !origin;
+  if (!origin) {
     try {
       const wa = screen.getPrimaryDisplay().workArea;
-      x = wa.x + wa.width - BASE_W - 24;
-      y = wa.y + wa.height - BASE_H - 24;
-    } catch {}
+      origin = { x: wa.x + wa.width - BASE_W - 24, y: wa.y + wa.height - BASE_H - 24 };
+    } catch { origin = { x: 0, y: 0 }; }
   }
+  const x = origin.x;
+  const y = origin.y;
 
   const win = new BrowserWindow({
     icon: WINDOW_ICON,
@@ -293,18 +319,31 @@ function makePetWindow(agent) {
   // 未捕获直接崩）——id 在创建时取好。
   const wcId = win.webContents.id;
   petState.set(wcId, st);
+  let moveSaveTimer = null;
   win.on('closed', () => {
+    if (moveSaveTimer) { clearTimeout(moveSaveTimer); moveSaveTimer = null; }
     petState.delete(wcId);
     if (petWin === win) petWin = null;
     if (mergedWin === win) mergedWin = null;
   });
 
+  // 拖动会连续触发 moved；config.save 是同步 readFileSync+writeFileSync+rename，
+  // 每帧都写会卡住主线程。停手 500ms 再落一次即可（弹层模式只记停靠位置）。
   win.on('moved', () => {
     if (st.customSize && st.customSize.mode === 'popup') return; // only persist the resting position
     if (win.isDestroyed()) return;
-    persistPos(win.getBounds());
+    if (moveSaveTimer) clearTimeout(moveSaveTimer);
+    moveSaveTimer = setTimeout(() => {
+      moveSaveTimer = null;
+      if (win.isDestroyed()) return;
+      persistPos(win.getBounds());
+    }, 500);
+    if (moveSaveTimer.unref) moveSaveTimer.unref();
   });
   win.webContents.on('did-finish-load', () => {
+    // 上次的位置在屏幕外（拔了外接屏 / 改了分辨率）→ 把回夹后的位置写回去，
+    // 免得下次启动又要重算一遍。
+    if (positionWasOffscreen && !win.isDestroyed()) persistPos(win.getBounds());
     sendWin(win, IPC.XIABAN_SCHEDULE, getXiabanSchedule());
     if (core) sendWin(win, IPC.PET_STATS, buildStats(st.agent));
     deliverQuotaAlerts(win);
@@ -1223,8 +1262,9 @@ function registerWorkflowIpc() {
       // Labels originate in observed sessions, including while privacy mode is on.
       mutedProjects: value.unmuteProject ? previous.mutedProjects.filter(row => row.key !== value.unmuteProject) : previous.mutedProjects,
     });
-    config.save({ notifications, ...(value.shortcuts ? { shortcuts: workflowPreferences.shortcuts(value.shortcuts) } : {}) });
+    const saved = config.saveChecked({ notifications, ...(value.shortcuts ? { shortcuts: workflowPreferences.shortcuts(value.shortcuts) } : {}) });
     publishWorkflowSettings();
+    if (!saved.ok) return { ok: false, error: saved.error, ...workflowSettings() };
     return { ok: true, ...workflowSettings() };
   });
   ipcMain.handle(IPC.UPDATE_SESSION_PREFERENCES, (e, id, value) => {
@@ -1558,26 +1598,41 @@ function bootBackend() {
   // ~/.trae-cn/hooks.json + ~/.workbuddy/settings.json +
   // ~/.config/opencode/plugins/opencode-plugin.js +
   // ~/.zcode/cli/config.json (dev/verify mode).
-  setTimeout(() => {
+  //
+  // listen() 是异步的：慢机器、杀毒软件延迟、端口被占后换端口，都可能让
+  // 400ms 时 getPort() 还是 0。以前只试一次、失败连日志都没有，结果是整轮
+  // 没有任何 hook 接入，用户只看到「桌宠没反应」。改成轮询等端口就绪。
+  const HOOK_PORT_WAIT_MS = 10000;
+  const HOOK_PORT_POLL_MS = 250;
+  const hookWaitStart = Date.now();
+  const installHooksWhenReady = () => {
     try {
       if (env.flag('NO_HOOKS') || config.get().hooksEnabled === false) {
         return;
       }
       const port = server.getPort();
-      if (port) {
-        hooks.install(port, server.getToken());
-        stopWatcher = hooks.startWatcher(() => ({ port: server.getPort(), token: server.getToken() }));
-        if (config.get().onboardingVersion < 1) {
-          config.save({ onboardingVersion: 1 });
-          showIntegrationStatus();
+      if (!port) {
+        if (Date.now() - hookWaitStart < HOOK_PORT_WAIT_MS) {
+          const retry = setTimeout(installHooksWhenReady, HOOK_PORT_POLL_MS);
+          if (retry.unref) retry.unref();
+        } else {
+          console.error('[hooks] 端口在 ' + (HOOK_PORT_WAIT_MS / 1000) + 's 内未就绪，本轮跳过接入安装');
         }
+        return;
+      }
+      hooks.install(port, server.getToken());
+      stopWatcher = hooks.startWatcher(() => ({ port: server.getPort(), token: server.getToken() }));
+      if (config.get().onboardingVersion < 1) {
+        config.save({ onboardingVersion: 1 });
+        showIntegrationStatus();
       }
     } catch (err) {
       // 部分更新/杀毒隔离可能让 staged hook 文件缺失（hookRuntime 会 throw）；
       // 这里不捕获就是启动后 400ms 的主进程未捕获异常。
       console.error('[hooks] install failed:', err && (err.stack || err));
     }
-  }, 400);
+  };
+  setTimeout(installHooksWhenReady, 400);
 
   // Periodic refresh so idle→sleeping transitions + cost updates reach the UI.
   statsTimer = setInterval(emitStats, 4000);
@@ -1596,24 +1651,32 @@ function registerIpc() {
     // 上一轮 emitStats 因无消费者被跳过时，这里负责补一次重建
     if (statsDirty || !lastStats) { statsDirty = false; try { refreshStatsCache(); } catch {} }
     const stats = lastStats || buildStats();
-    return panelWin && event.sender === panelWin.webContents ? panelStats(stats) : stats;
+    if (panelWin && event.sender === panelWin.webContents) return panelStats(stats);
+    // 桌宠只消费会话/动作/当日口径，历史台账（95 天日报、分源日报、按模型矩阵）
+    // 全是详情面板的东西。以前这里直接回完整 stats，每次重载要跨 IPC 传几百 KB
+    // 到几 MB；emitStats 已经走 petPayload，这条补建路径也得瘦身。
+    return petPayload(stats);
   });
   const companionSender = (e) => !!stateOfSender(e.sender)
     || !!(settingsWin && !settingsWin.isDestroyed() && e.sender === settingsWin.webContents);
   ipcMain.handle(IPC.GET_COMPANION_STATE, (e) => companionSender(e) ? companionState() : null);
   ipcMain.handle(IPC.SET_COMPANION_PREFS, (e, value) => {
     if (!settingsWin || settingsWin.isDestroyed() || e.sender !== settingsWin.webContents || !value || typeof value !== 'object') return { ok: false };
+    let writeOk = true;
+    let writeError = null;
     if (value.restReminders && typeof value.restReminders === 'object') {
-      const saved = config.save({ restReminders: { ...config.get().restReminders, ...value.restReminders } });
-      if (restReminders) restReminders.setPreferences(saved.restReminders);
+      const saved = config.saveChecked({ restReminders: { ...config.get().restReminders, ...value.restReminders } });
+      if (!saved.ok) { writeOk = false; writeError = saved.error; }
+      if (restReminders) restReminders.setPreferences(saved.config.restReminders);
     }
     if (typeof value.autoHideFullscreen === 'boolean') setFullscreenPreference(value.autoHideFullscreen);
     if (Number.isInteger(value.quietMinutes) && value.quietMinutes >= 1 && value.quietMinutes <= 1440) {
-      config.save({ quietMinutes: value.quietMinutes });
+      const saved = config.saveChecked({ quietMinutes: value.quietMinutes });
+      if (!saved.ok) { writeOk = false; writeError = saved.error; }
       refreshTrayMenu();
     }
     publishCompanionState();
-    return { ok: true, ...companionState() };
+    return writeOk ? { ok: true, ...companionState() } : { ok: false, error: writeError, ...companionState() };
   });
   ipcMain.handle(IPC.REST_ACTION, (e, value) => {
     if (!companionSender(e) || !restReminders || !value || typeof value !== 'object'
@@ -1726,8 +1789,8 @@ function registerIpc() {
       if (config.isClockTime(patch.quietHours.from)) quietHours.from = patch.quietHours.from;
       if (config.isClockTime(patch.quietHours.to)) quietHours.to = patch.quietHours.to;
     }
-    const saved = config.save({ doneNotify, quietHours });
-    return { ok: true, doneNotify: saved.doneNotify, quietHours: saved.quietHours };
+    const saved = config.saveChecked({ doneNotify, quietHours });
+    return { ok: saved.ok, error: saved.error, doneNotify: saved.config.doneNotify, quietHours: saved.config.quietHours };
   });
   ipcMain.handle(IPC.SET_CHIP_DISPLAY, (e, value) => {
     const fromSettings = settingsWin && !settingsWin.isDestroyed() && e.sender === settingsWin.webContents;
@@ -1740,9 +1803,9 @@ function registerIpc() {
     if (value && Number.isFinite(Number(value.petScale))) {
       patch.petScale = Math.min(2, Math.max(0.5, Number(value.petScale)));
     }
-    config.save(patch);
+    const saved = config.saveChecked(patch);
     emitStats();
-    return { ok: true, ...getChipDisplay() };
+    return { ok: saved.ok, error: saved.error, ...getChipDisplay() };
   });
   ipcMain.handle(IPC.SET_AUTO_LAUNCH, (_e, enabled) => setAutoLaunch(enabled));
   ipcMain.handle(IPC.GET_PRIVACY_MODE, (e) => {
@@ -1753,7 +1816,7 @@ function registerIpc() {
   ipcMain.handle(IPC.SET_PRIVACY_MODE, (e, enabled) => {
     const fromSettings = settingsWin && !settingsWin.isDestroyed() && e.sender === settingsWin.webContents;
     if (!fromSettings && !stateOfSender(e.sender)) return { ok: false, error: 'forbidden' };
-    return { ok: true, enabled: setPrivacyMode(enabled === true) };
+    return setPrivacyMode(enabled === true);
   });
   ipcMain.handle(IPC.GET_INTEGRATION_HEALTH, (e) => {
     if (!settingsWin || settingsWin.isDestroyed() || e.sender !== settingsWin.webContents) {
@@ -2059,23 +2122,26 @@ function setXiabanSchedule(schedule) {
     return { ok: false, schedule: current, error: 'invalid' };
   }
   const next = { lunch: schedule.lunch, evening: schedule.evening };
-  const saved = config.save({ xiabanTimes: next });
-  const actual = saved && saved.xiabanTimes ? {
-    lunch: saved.xiabanTimes.lunch,
-    evening: saved.xiabanTimes.evening,
+  const saved = config.saveChecked({ xiabanTimes: next });
+  const actual = saved.config.xiabanTimes ? {
+    lunch: saved.config.xiabanTimes.lunch,
+    evening: saved.config.xiabanTimes.evening,
   } : current;
-  const ok = actual.lunch === next.lunch && actual.evening === next.evening;
+  const ok = saved.ok && actual.lunch === next.lunch && actual.evening === next.evening;
   if (ok) sendPet(IPC.XIABAN_SCHEDULE, actual);
-  return { ok, schedule: actual, error: ok ? null : 'write' };
+  return { ok, schedule: actual, error: ok ? null : (saved.error || 'write') };
 }
 
+// 返回 { ok, enabled }：写盘失败时内存态照样切换（UI 不会跳回去），但 ok=false
+// 让设置页/桌宠能提示「没存住」，而不是假装成功、重启后设置凭空消失。
 function setPrivacyMode(enabled) {
-  const saved = config.save({ privacyMode: enabled === true });
-  const actual = saved && saved.privacyMode === true;
+  const saved = config.saveChecked({ privacyMode: enabled === true });
+  const actual = saved.config.privacyMode === true;
   refreshTrayMenu();
   publishPrivacyState(actual);
   if (core) emitStats();
-  return actual;
+  if (!saved.ok) console.error('[config] privacyMode 写盘失败:', saved.cause && saved.cause.message);
+  return { ok: saved.ok, enabled: actual };
 }
 
 function getChipDisplay() {
