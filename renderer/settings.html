@@ -247,6 +247,14 @@
         <div id="panel-expressions" class="settings-panel" data-panel="expressions" role="tabpanel" aria-labelledby="tab-expressions" tabindex="0" hidden><div class="page-heading"><h1>选一个伙伴，一起开工。</h1><p>角色独立保存，切换后立即陪你工作。</p></div>
           <section class="character-library" aria-label="桌宠角色">
             <div id="character-list" class="character-list"></div>
+            <!-- 一二布布专属：一二 / 布布 两个形象切换（Canvas 实时绘制，不是 GIF 角色） -->
+            <div id="yier-variant" class="yier-variant" hidden>
+              <span class="yier-variant-label">一二布布形象</span>
+              <div class="yier-variant-options" role="radiogroup" aria-label="选择一二或布布">
+                <button type="button" class="yier-variant-btn" data-variant="一二" role="radio">一二</button>
+                <button type="button" class="yier-variant-btn" data-variant="布布" role="radio">布布</button>
+              </div>
+            </div>
             <div class="character-create">
               <label for="character-name">新角色名称</label>
               <input id="character-name" type="text" maxlength="40" placeholder="给你的伙伴起个名字" />

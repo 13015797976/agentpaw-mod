@@ -18,6 +18,7 @@ const Agents = require('./shared/agents');
 const { PetAssetStore, isAssetId } = require('./backend/pet-assets');
 const { PetCharacterStore } = require('./backend/pet-characters');
 const { GifImportError } = require('./backend/gif-normalizer');
+const yierIntegration = require('./backend/yier-integration');
 
 const PET_ASSET_SCHEME = 'agentpaw-asset';
 protocol.registerSchemesAsPrivileged([{
@@ -319,6 +320,8 @@ function makePetWindow(agent) {
   // 未捕获直接崩）——id 在创建时取好。
   const wcId = win.webContents.id;
   petState.set(wcId, st);
+  // 一二布布集成：全局键鼠事件只发给 pet 窗口。
+  yierIntegration.setPetTarget(win.webContents);
   let moveSaveTimer = null;
   win.on('closed', () => {
     if (moveSaveTimer) { clearTimeout(moveSaveTimer); moveSaveTimer = null; }
@@ -2255,6 +2258,13 @@ if (!gotTheLock) {
     startCompanionServices();
     bootBackend();
     createPetWindows();
+    // 一二布布集成：注册聚焦 IPC 并启动全局键鼠采集。
+    try {
+      yierIntegration.registerIpc(ipcMain, () => petWin);
+      yierIntegration.start();
+    } catch (error) {
+      console.error('[yier] integration start failed:', error);
+    }
     startWorkflowShortcuts();
     try { buildTray(); } catch {}
     initUpdateService();
@@ -2269,6 +2279,7 @@ app.on('window-all-closed', () => { /* tray app: stay alive */ });
 
 app.on('before-quit', () => {
   companionQuitting = true;
+  try { yierIntegration.stop(); } catch {}
   if (workflowShortcuts) workflowShortcuts.dispose();
   if (taskNotifications) taskNotifications.dispose();
   try { if (companionTimer) clearInterval(companionTimer); } catch {}

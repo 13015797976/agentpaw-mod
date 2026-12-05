@@ -31,11 +31,27 @@ function stateAssetUrls(stateName) {
   return active.length ? active : slotAssetUrls('idle');
 }
 
+// 一二布布是 Canvas 角色：选中它时隐藏 GIF、显示 canvas；其他角色相反。
+function isYierCharacter() {
+  return !!petAssetCatalog && petAssetCatalog.character.id === 'yier-bubu';
+}
+
+function syncYierVisibility() {
+  const yier = isYierCharacter();
+  const stage = document.getElementById('yier-stage');
+  const bridgeOk = !!(window.YierBridge && !window.YierBridge.failed);
+  // canvas 只在选中一二布布且 bundle 可用时显示。
+  if (stage) stage.hidden = !(yier && bridgeOk);
+  if (catImg) catImg.hidden = yier && bridgeOk;
+  if (cat) cat.classList.toggle('yier-live', yier && bridgeOk);
+}
+
 function applyPetAssetCatalog(next) {
   petAssetCatalog = PET_ASSET_REGISTRY.normalizeCatalog(next);
   catImg.hidden = false;
   catImg.alt = petAssetCatalog.character.name;
   cat.setAttribute('aria-label', `${petAssetCatalog.character.name}：打开当前状态；右键打开菜单`);
+  syncYierVisibility();
   poolCycles.clear();
   ambientCycles.clear();
   stopPoolRot();
@@ -332,6 +348,16 @@ function xiabanMaybeShow(s) {
 
 function updateCat(s) {
   if (!catImg) return;
+  // 当前角色是一二布布时，状态不切 GIF：canvas 自己按输入与空闲节奏绘制。
+  // 这里只把状态告诉桥接层（用于唤醒），其余交给 bundle 自己的 idle 计时。
+  if (isYierCharacter()) {
+    stopPoolRot();
+    ambientStop();
+    if (window.YierBridge && typeof window.YierBridge.setState === 'function') {
+      window.YierBridge.setState(s);
+    }
+    return;
+  }
   if (xiabanMaybeShow(s)) {
     ambientStop();
     stopPoolRot();
@@ -3546,3 +3572,56 @@ window.addEventListener('resize', () => requestAnimationFrame(() => {
   if (radialOpen && catVisible) scheduleRadialRelayout();
   if (!askActive && !actionPopOpen && !peekOpen && !quotaPopoverOpen && !radialOpen) fitRestingFrame();
 }));
+
+// ---- 一二布布集成 --------------------------------------------------------
+// 1. 全局键鼠事件（主进程 backend/yier-input.js 采集）转发给渲染层。
+// 2. 点击桌宠时聚焦窗口，让 DOM keydown 能收到按键 —— 一二布布的按键映射
+//    主路径是 DOM 键盘事件（原版 Rust 侧把前台按键直接丢弃，交给 DOM）。
+(() => {
+  const bridge = window.YierBridge;
+  if (!bridge) return;
+
+  if (window.pet && typeof window.pet.onYierInput === 'function') {
+    window.pet.onYierInput((action) => {
+      try {
+        bridge.pushInput(action);
+      } catch (error) {
+        console.error('[yier] pushInput failed', error);
+      }
+    });
+  }
+
+  const stage = document.getElementById('yier-stage');
+  if (stage && window.pet && typeof window.pet.focusPet === 'function') {
+    stage.addEventListener('pointerdown', () => {
+      window.pet.focusPet().catch(() => {});
+    }, { capture: true });
+  }
+
+  // bundle 探测完成后重新同步一次显示（此时才知道 canvas 到底可用没）。
+  window.addEventListener('yier-ready', () => {
+    if (typeof syncYierVisibility === 'function') syncYierVisibility();
+  });
+
+  // 一二 / 布布 形象切换：bundle 在 tauri 存在时不监听 radio 的 change，
+  // 只认 pet-preferences 事件，所以这里改 radio 后主动发事件。
+  function applyYierVariant(variant) {
+    if (variant !== '一二' && variant !== '布布') return;
+    const characters = document.getElementById('characters');
+    if (characters) {
+      const radio = characters.querySelector(`input[value="${variant}"]`);
+      if (radio && !radio.checked) radio.checked = true;
+    }
+    if (typeof bridge.setPreferences === 'function') {
+      bridge.setPreferences({ character: variant });
+    }
+  }
+
+  if (window.pet && typeof window.pet.onYierVariant === 'function') {
+    window.pet.onYierVariant(applyYierVariant);
+  }
+  if (window.pet && typeof window.pet.getYierVariant === 'function') {
+    window.pet.getYierVariant().then(applyYierVariant).catch(() => {});
+  }
+  window.YierBridge.applyVariant = applyYierVariant;
+})();

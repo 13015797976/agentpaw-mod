@@ -837,6 +837,7 @@ function setAssetBusy(next) {
 function renderCharacters() {
   const character = assetCatalog.character;
   if (!$('character-list')) return;
+  syncYierVariantBar(character.id === 'yier-bubu');
   if (renderedCharacterId !== character.id) {
     renderedCharacterId = character.id;
     selectedAssetId = null;
@@ -1174,3 +1175,44 @@ if (window.pet.onCheckinEvent) window.pet.onCheckinEvent((payload) => {
   } catch { /* 模块降级时不让事件处理器静默抛错 */ }
 });
 loadCheckin();
+
+
+// ---- 一二布布形象切换（一二 / 布布）--------------------------------------
+// 只有当前角色是 yier-bubu 时才显示；切换后由主进程广播回 pet 窗口与本窗口。
+let yierVariantBound = false;
+
+function syncYierVariantBar(visible) {
+  const bar = $('yier-variant');
+  if (!bar) return;
+  bar.hidden = !visible;
+  if (!visible || yierVariantBound) return;
+  yierVariantBound = true;
+
+  const buttons = Array.from(bar.querySelectorAll('.yier-variant-btn'));
+  const paint = (variant) => {
+    for (const b of buttons) {
+      const on = b.dataset.variant === variant;
+      b.setAttribute('aria-checked', String(on));
+      b.classList.toggle('on', on);
+    }
+  };
+
+  for (const b of buttons) {
+    b.addEventListener('click', async () => {
+      const variant = b.dataset.variant;
+      try {
+        const applied = await window.pet.setYierVariant(variant);
+        paint(applied || variant);
+      } catch (error) {
+        console.error('[yier] setYierVariant failed', error);
+      }
+    });
+  }
+
+  if (window.pet && typeof window.pet.onYierVariant === 'function') {
+    window.pet.onYierVariant(paint);
+  }
+  if (window.pet && typeof window.pet.getYierVariant === 'function') {
+    window.pet.getYierVariant().then(paint).catch(() => {});
+  }
+}

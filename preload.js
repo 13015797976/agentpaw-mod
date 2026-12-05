@@ -11,6 +11,8 @@ const IPC = Object.freeze({
   UPDATE_STATE: 'update:state',
   PRIVACY_STATE: 'privacy:state',
   COMPANION_STATE: 'companion:state', GET_COMPANION_STATE: 'companion:get-state',
+  YIER_INPUT: 'yier:input', YIER_FOCUS_PET: 'yier:focus-pet', YIER_SET_STATE: 'yier:set-state',
+  YIER_SET_VARIANT: 'yier:set-variant', YIER_GET_VARIANT: 'yier:get-variant',
   WORKFLOW_PREFERENCES: 'workflow:preferences', WORKFLOW_COMMAND: 'workflow:command',
   GET_WORKFLOW_PREFERENCES: 'workflow:get-preferences', SET_WORKFLOW_PREFERENCES: 'workflow:set-preferences',
   UPDATE_SESSION_PREFERENCES: 'workflow:update-session', MARK_RECENT_READ: 'workflow:mark-read',
@@ -110,6 +112,13 @@ contextBridge.exposeInMainWorld('pet', {
   getWindowMetrics: () => ipcRenderer.invoke(IPC.GET_WINDOW_METRICS),
   setWinPos: (x, y, dragOffset) => ipcRenderer.send(IPC.SET_WIN_POS, x, y, dragOffset || null),
   endWinDrag: (dragId) => ipcRenderer.send(IPC.END_WIN_DRAG, dragId),
+  // 一二布布集成：全局键鼠输入转发 + 聚焦桌宠窗口（让 DOM keydown 能收到按键）
+  onYierInput: (cb) => ipcRenderer.on(IPC.YIER_INPUT, (_e, action) => cb(action)),
+  focusPet: () => ipcRenderer.invoke(IPC.YIER_FOCUS_PET),
+  // 一二布布形象切换（一二 / 布布）
+  setYierVariant: (v) => ipcRenderer.invoke(IPC.YIER_SET_VARIANT, v),
+  getYierVariant: () => ipcRenderer.invoke(IPC.YIER_GET_VARIANT),
+  onYierVariant: (cb) => ipcRenderer.on(IPC.YIER_SET_VARIANT, (_e, v) => cb(v)),
   // 原生授权：通过本地 HTTP server 回 CC 决策（allow/deny），不需按键/Accessibility
   decidePermission: (permId, behavior) => ipcRenderer.invoke(IPC.PERMISSION_DECIDE, permId, behavior),
   // 对话类（继续/选择/方案）：Codex 精确打开对应 task，其它 Agent 定位会话窗口/终端

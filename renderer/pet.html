@@ -123,9 +123,25 @@
         <!-- 工具徽标行：每个工具一枚徽标（WB/TW/T/Z），颜色 = 该工具当前状态 -->
         <div id="sessions" class="sessions"></div>
 
-        <!-- 唯一形象：打工猫（每个状态一张 GIF，动效由 GIF 自带） -->
-        <div id="cat" class="cat idle" role="button" tabindex="0" aria-label="AgentPaw · AI 桌伴：打开当前状态；右键打开菜单">
-          <img id="cat-img" src="../assets/salary-cat.png" alt="cat" draggable="false" />
+        <!-- 唯一形象：一二布布（Canvas 实时绘制，动效由 yier-pet.js 驱动） -->
+        <div id="cat" class="cat idle" role="button" tabindex="0" aria-label="一二和布布：打开当前状态；右键打开菜单">
+          <!-- 原打工猫 GIF 保留但隐藏，作为 bundle 加载失败时的兜底 -->
+          <img id="cat-img" src="../assets/salary-cat.png" alt="cat" draggable="false" hidden />
+          <!-- 一二布布渲染层：canvas 由 yier-pet.js 接管，键帽投影画在 key-projections -->
+          <div id="yier-stage" class="yier-stage scene-stage">
+            <canvas id="bear-scene" width="600" height="500" role="img" aria-label="一二坐在键盘和鼠标前"></canvas>
+            <div id="key-projections" aria-hidden="true"></div>
+          </div>
+          <!-- 以下元素是 yier-pet.js 的启动依赖（角色选择/投影开关/状态提示），
+               打工喵里不需要用户操作，保持隐藏但必须在 DOM 中。 -->
+          <header hidden>
+            <fieldset id="characters">
+              <label><input type="radio" name="character" value="一二" checked /><span>一二</span></label>
+              <label><input type="radio" name="character" value="布布" /><span>布布</span></label>
+            </fieldset>
+            <label><input id="pet-key-projection" type="checkbox" checked /> 按键投影</label>
+          </header>
+          <p id="press-status" class="visually-hidden" role="status"></p>
         </div>
 
         <!-- 常驻今日用量条；额度区域是唯一的订阅详情入口，默认不弹系统 tooltip -->
@@ -186,6 +202,7 @@
     <script src="../shared/pet-insights.js"></script>
     <script src="icons.js"></script>
     <script src="../shared/pet-geometry.js"></script>
+    <script src="yier-bridge.js"></script>
     <script src="pet.js"></script>
     <script src="task-center.js"></script>
     <script src="companion.js"></script>

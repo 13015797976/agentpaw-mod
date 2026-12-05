@@ -42,7 +42,19 @@
   }, { sleeping: 'ambient-sleep' }));
 
   function slotForState(state) { return STATE_TO_SLOT[state] || 'idle'; }
+  // 一二布布：不是 GIF 角色，形象由 renderer/yier/yier-pet.js 用 Canvas 实时绘制。
+  // 这里只是把它注册进角色表（让设置面板能列出来、能被 select 选中），
+  // files 里的条目仅用于满足 characterDefaults() 的数据结构要求——
+  // pet.js 看到 catalog.character.id === 'yier-bubu' 会走 Canvas 分支，不读这些 URL。
+  const YIER_ID = 'yier-bubu';
+  const YIER_PLACEHOLDER = ['yier-idle'];
   const BUILTIN_CHARACTERS = Object.freeze({
+    'yier-bubu': {
+      id: YIER_ID, name: '一二布布', removeBackground: false, canvas: true,
+      credit: '一二和布布 · 源码 github.com/RedIce007/YIERBUBU',
+      files: Object.fromEntries(SLOT_IDS.map((slot) => [slot, YIER_PLACEHOLDER])),
+      names: { 'yier-idle': '一二布布（Canvas 实时绘制）' },
+    },
     'salary-cat': { id: 'salary-cat', name: '打工猫', removeBackground: true },
     'milktea-mouse': {
       id: 'milktea-mouse', name: '奶茶鼠', removeBackground: false,
@@ -358,7 +370,7 @@
   function defaultCatalog() {
     return {
       version: 1,
-      character: { id: 'salary-cat', name: '打工猫', removeBackground: true, canDelete: false },
+      character: { id: YIER_ID, name: '一二布布', removeBackground: false, canDelete: false },
       characters: Object.values(BUILTIN_CHARACTERS).map((c) => ({ id: c.id, name: c.name, builtin: true, thumbnail: characterDefaults(c.id).idle[0].url })),
       fallbackAsset: builtinAsset('cat-idle.gif'),
       slots: Object.fromEntries(SLOTS.map((slot) => [slot.id, defaultSlot(slot)])),
@@ -369,7 +381,7 @@
     const kind = ['custom', 'builtin', 'preset'].includes(value.kind) ? value.kind : null;
     if (!kind || typeof value.id !== 'string' || typeof value.url !== 'string') return null;
     if (kind !== 'builtin' && !/^agentpaw-asset:\/\/asset\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.gif\?v=[^#]+$/i.test(value.url)) return null;
-    if (kind === 'builtin' && !/^\.\.\/assets\/(?:cat\/cat-[a-z0-9-]+|characters\/milktea-mouse\/(?:plus(?:[3-7])?-)?\d{2}|characters\/mimi-bee\/(?:set[2-6]-)?\d{2}|characters\/line-dog\/set[1-4]-\d{2})\.gif$/.test(value.url)) return null;
+    if (kind === 'builtin' && !/^\.\.\/assets\/(?:cat\/cat-[a-z0-9-]+|characters\/milktea-mouse\/(?:plus(?:[3-7])?-)?\d{2}|characters\/mimi-bee\/(?:set[2-6]-)?\d{2}|characters\/line-dog\/set[1-4]-\d{2}|characters\/yier-bubu\/yier-idle)\.gif$/.test(value.url)) return null;
     return {
       id: value.id,
       kind,

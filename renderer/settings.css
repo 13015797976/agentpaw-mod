@@ -197,3 +197,28 @@ footer .done-button { min-width: 70px; }
 .checkin-row .checkin-result.ok { color: #2f9e5f; }
 .checkin-row .checkin-result.fail { color: #c24d48; }
 .checkin-row .checkin-result.pending { color: #986914; }
+
+/* ---- 一二布布形象切换（一二 / 布布）---- */
+.yier-variant {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 4px;
+}
+.yier-variant[hidden] { display: none; }
+.yier-variant-label { font-size: 13px; color: #5b6472; }
+.yier-variant-options { display: inline-flex; gap: 6px; }
+.yier-variant-btn {
+  padding: 6px 16px;
+  border: 1px solid #d5dbe3;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+.yier-variant-btn.on {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}

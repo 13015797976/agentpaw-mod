@@ -12,6 +12,12 @@ const IPC = Object.freeze({
   UPDATE_STATE: 'update:state',
   PRIVACY_STATE: 'privacy:state',
   COMPANION_STATE: 'companion:state',
+  // 一二布布集成：全局键鼠输入推送 + 聚焦桌宠窗口
+  YIER_INPUT: 'yier:input',
+  YIER_FOCUS_PET: 'yier:focus-pet',
+  YIER_SET_STATE: 'yier:set-state',
+  YIER_SET_VARIANT: 'yier:set-variant',
+  YIER_GET_VARIANT: 'yier:get-variant',
   WORKFLOW_PREFERENCES: 'workflow:preferences',
   WORKFLOW_COMMAND: 'workflow:command',
   GET_WORKFLOW_PREFERENCES: 'workflow:get-preferences',
@@ -77,6 +83,7 @@ const IPC = Object.freeze({
 });
 
 const PUSH_CHANNELS = Object.freeze([
+  'YIER_INPUT', 'YIER_SET_STATE',
   'WORKFLOW_PREFERENCES', 'WORKFLOW_COMMAND',
   'PET_EVENT', 'PET_STATS', 'PANEL_STATS', 'PANEL_PRICE', 'XIABAN_SCHEDULE',
   'PET_ASSETS', 'UPDATE_STATE', 'PRIVACY_STATE', 'COMPANION_STATE',
@@ -94,6 +101,7 @@ const INVOKE_CHANNELS = Object.freeze([
   'GET_CHECKIN', 'SET_CHECKIN_SETTINGS', 'RUN_CHECKIN',
   'GET_PET_ASSETS', 'IMPORT_PET_GIF', 'REMOVE_PET_ASSET', 'RESET_PET_SLOT',
   'SELECT_PET_CHARACTER', 'CREATE_PET_CHARACTER', 'IMPORT_PET_CHARACTER', 'REMOVE_PET_CHARACTER',
+  'YIER_FOCUS_PET', 'YIER_SET_VARIANT', 'YIER_GET_VARIANT',
   'PERMISSION_DECIDE', 'FOCUS_SESSION', 'GET_UPDATE_STATE', 'CHECK_FOR_UPDATES',
   'SET_AUTO_UPDATE', 'DOWNLOAD_UPDATE', 'INSTALL_UPDATE', 'OPEN_UPDATE_PAGE',
 ]);
