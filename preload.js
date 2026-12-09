@@ -13,6 +13,7 @@ const IPC = Object.freeze({
   COMPANION_STATE: 'companion:state', GET_COMPANION_STATE: 'companion:get-state',
   YIER_INPUT: 'yier:input', YIER_FOCUS_PET: 'yier:focus-pet', YIER_SET_STATE: 'yier:set-state',
   YIER_SET_VARIANT: 'yier:set-variant', YIER_GET_VARIANT: 'yier:get-variant',
+  YIER_ACTION: 'yier:action',
   WORKFLOW_PREFERENCES: 'workflow:preferences', WORKFLOW_COMMAND: 'workflow:command',
   GET_WORKFLOW_PREFERENCES: 'workflow:get-preferences', SET_WORKFLOW_PREFERENCES: 'workflow:set-preferences',
   UPDATE_SESSION_PREFERENCES: 'workflow:update-session', MARK_RECENT_READ: 'workflow:mark-read',
@@ -119,6 +120,9 @@ contextBridge.exposeInMainWorld('pet', {
   setYierVariant: (v) => ipcRenderer.invoke(IPC.YIER_SET_VARIANT, v),
   getYierVariant: () => ipcRenderer.invoke(IPC.YIER_GET_VARIANT),
   onYierVariant: (cb) => ipcRenderer.on(IPC.YIER_SET_VARIANT, (_e, v) => cb(v)),
+  // 手动触发一二布布的待机互动（设置面板「互动预览」用）
+  triggerYierAction: (kind) => ipcRenderer.invoke(IPC.YIER_ACTION, kind),
+  onYierAction: (cb) => ipcRenderer.on(IPC.YIER_ACTION, (_e, kind) => cb(kind)),
   // 原生授权：通过本地 HTTP server 回 CC 决策（allow/deny），不需按键/Accessibility
   decidePermission: (permId, behavior) => ipcRenderer.invoke(IPC.PERMISSION_DECIDE, permId, behavior),
   // 对话类（继续/选择/方案）：Codex 精确打开对应 task，其它 Agent 定位会话窗口/终端

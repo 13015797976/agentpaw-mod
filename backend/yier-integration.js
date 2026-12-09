@@ -191,7 +191,7 @@ function stop() {
 // 一二布布形象（一二 / 布布）。存在主进程，重启后保持。
 let variant = '一二';
 
-/** 注册 IPC：聚焦 pet 窗口、切换一二/布布形象。 */
+/** 注册 IPC：聚焦 pet 窗口、切换一二/布布形象、手动触发互动。 */
 function registerIpc(ipcMain, getPetWindow) {
   ipcMain.handle(IPC.YIER_GET_VARIANT, () => variant);
   ipcMain.handle(IPC.YIER_SET_VARIANT, (_e, next) => {
@@ -204,6 +204,18 @@ function registerIpc(ipcMain, getPetWindow) {
       }
     }
     return variant;
+  });
+  // 设置面板手动触发待机互动：只转发给 pet 窗口，渲染层再交给 bundle。
+  ipcMain.handle(IPC.YIER_ACTION, (_e, kind) => {
+    const win = getPetWindow();
+    if (!win || win.isDestroyed()) return false;
+    try {
+      win.webContents.send(IPC.YIER_ACTION, kind);
+      return true;
+    } catch (error) {
+      log('trigger action failed:', error && error.message);
+      return false;
+    }
   });
   ipcMain.handle(IPC.YIER_FOCUS_PET, () => {
     const win = getPetWindow();

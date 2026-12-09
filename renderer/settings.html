@@ -255,6 +255,22 @@
                 <button type="button" class="yier-variant-btn" data-variant="布布" role="radio">布布</button>
               </div>
             </div>
+            <!-- 一二布布专属：手动触发待机互动（Canvas 动画由 bundle 内部状态机播放） -->
+            <div id="yier-actions" class="yier-actions" hidden>
+              <span class="yier-actions-label">互动预览</span>
+              <div class="yier-actions-grid">
+                <button type="button" class="yier-action-btn" data-action="tea">喝热茶</button>
+                <button type="button" class="yier-action-btn" data-action="boba">喝珍珠奶茶</button>
+                <button type="button" class="yier-action-btn" data-action="stretch">伸懒腰</button>
+                <button type="button" class="yier-action-btn" data-action="whistle">吹口哨</button>
+                <button type="button" class="yier-action-btn" data-action="makeup" data-character="一二">一二补妆</button>
+                <button type="button" class="yier-action-btn" data-action="nosePick" data-character="布布">布布抠鼻屎</button>
+                <button type="button" class="yier-action-btn" data-action="phone">偷偷玩手机</button>
+                <button type="button" class="yier-action-btn" data-action="sleep">打瞌睡</button>
+                <button type="button" class="yier-action-btn" data-action="fishing">摸鱼钓鱼</button>
+              </div>
+              <p class="yier-actions-hint">点一下桌宠立刻播放；闲置时它也会按自己的节奏随机出现这些动作。捏脸、揉头直接用鼠标在桌宠身上操作。</p>
+            </div>
             <div class="character-create">
               <label for="character-name">新角色名称</label>
               <input id="character-name" type="text" maxlength="40" placeholder="给你的伙伴起个名字" />

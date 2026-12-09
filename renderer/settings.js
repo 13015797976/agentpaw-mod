@@ -1183,17 +1183,24 @@ let yierVariantBound = false;
 
 function syncYierVariantBar(visible) {
   const bar = $('yier-variant');
-  if (!bar) return;
-  bar.hidden = !visible;
+  const actions = $('yier-actions');
+  if (bar) bar.hidden = !visible;
+  if (actions) actions.hidden = !visible;
   if (!visible || yierVariantBound) return;
   yierVariantBound = true;
 
-  const buttons = Array.from(bar.querySelectorAll('.yier-variant-btn'));
+  const buttons = bar ? Array.from(bar.querySelectorAll('.yier-variant-btn')) : [];
+  const actionButtons = actions ? Array.from(actions.querySelectorAll('.yier-action-btn')) : [];
   const paint = (variant) => {
     for (const b of buttons) {
       const on = b.dataset.variant === variant;
       b.setAttribute('aria-checked', String(on));
       b.classList.toggle('on', on);
+    }
+    // 补妆只有一二、抠鼻屎只有布布，其它动作两边通用
+    for (const b of actionButtons) {
+      const only = b.dataset.character;
+      b.hidden = !!only && only !== variant;
     }
   };
 
@@ -1205,6 +1212,23 @@ function syncYierVariantBar(visible) {
         paint(applied || variant);
       } catch (error) {
         console.error('[yier] setYierVariant failed', error);
+      }
+    });
+  }
+
+  // 互动预览：点一下让桌宠立刻播这个动作
+  for (const b of actionButtons) {
+    b.addEventListener('click', async () => {
+      if (b.disabled) return;
+      const kind = b.dataset.action;
+      b.disabled = true;
+      b.classList.add('firing');
+      try {
+        await window.pet.triggerYierAction(kind);
+      } catch (error) {
+        console.error('[yier] triggerYierAction failed', error);
+      } finally {
+        setTimeout(() => { b.disabled = false; b.classList.remove('firing'); }, 700);
       }
     });
   }

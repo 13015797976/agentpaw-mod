@@ -3624,4 +3624,11 @@ window.addEventListener('resize', () => requestAnimationFrame(() => {
     window.pet.getYierVariant().then(applyYierVariant).catch(() => {});
   }
   window.YierBridge.applyVariant = applyYierVariant;
+
+  // 设置面板「互动预览」手动触发：转发给 bundle 的 idle 状态机。
+  if (window.pet && typeof window.pet.onYierAction === 'function') {
+    window.pet.onYierAction((kind) => {
+      if (typeof bridge.trigger === 'function') bridge.trigger(kind);
+    });
+  }
 })();

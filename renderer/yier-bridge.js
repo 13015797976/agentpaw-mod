@@ -126,6 +126,16 @@
       if (state === 'sleeping' || state === 'idle') return;
       emit('pet-input', { kind: 'activity' });
     },
+    /**
+     * 手动播放一个待机互动（设置面板「互动预览」用）。
+     * kind: tea | boba | stretch | whistle | makeup | nosePick | sleep | phone | fishing
+     * bundle 侧监听 'yier-action'，直接调内部 startIdle。
+     */
+    trigger(kind) {
+      if (typeof kind !== 'string') return false;
+      emit('yier-action', { kind });
+      return true;
+    },
     /** 触发退场动画后退出。 */
     requestExit() {
       emit('pet-exit', null);
