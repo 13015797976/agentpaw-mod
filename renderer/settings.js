@@ -1239,4 +1239,97 @@ function syncYierVariantBar(visible) {
   if (window.pet && typeof window.pet.getYierVariant === 'function') {
     window.pet.getYierVariant().then(paint).catch(() => {});
   }
+
+  // ---- v0.2 新功能：AI 联动开关 / 键盘布局 / 耳机配饰 ---------------------
+  const STORAGE_KEY = 'agentpaw.yier.settings.v1';
+  const readSaved = () => {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch { return {}; }
+  };
+  const writeSaved = (patch) => {
+    const next = Object.assign(readSaved(), patch);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+    return next;
+  };
+  const sendPref = (cmd) => {
+    if (window.pet && typeof window.pet.triggerYierAction === 'function') {
+      window.pet.triggerYierAction(cmd).catch((e) => console.error('[yier] pref failed', e));
+    }
+  };
+
+  const aiSyncBox = $('yier-ai-sync');
+  const layoutBtns = Array.from(document.querySelectorAll('#yier-layout-btns .yier-variant-btn'));
+  const hpEnabledBox = $('yier-hp-enabled');
+  const hpModelSel = $('yier-hp-model');
+  const hpVariantSel = $('yier-hp-variant');
+
+  const HP_VARIANTS = {
+    airpodsMax: [
+      ['silver', '银白色'], ['midnight', '午夜黑'], ['starlight', '星光色'],
+      ['blue', '蓝色'], ['purple', '紫色'], ['orange', '橙色'],
+    ],
+    beihaiBear: [
+      ['bear-pink', '粉色'], ['bear-black', '黑色'],
+      ['bear-cat-pink', '萌猫版粉色'], ['bear-cat-black', '萌猫版黑色'],
+    ],
+    earPods: [],
+  };
+
+  function fillHpVariants(model, selected) {
+    if (!hpVariantSel) return;
+    const list = HP_VARIANTS[model] || [];
+    hpVariantSel.innerHTML = '';
+    if (!list.length) {
+      hpVariantSel.hidden = true;
+      return;
+    }
+    hpVariantSel.hidden = false;
+    for (const [val, label] of list) {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      hpVariantSel.appendChild(opt);
+    }
+    hpVariantSel.value = list.some(([v]) => v === selected) ? selected : list[0][0];
+  }
+
+  const saved = readSaved();
+  const initLayout = ['87', '98', '104', '108'].includes(saved.keyboardLayout) ? saved.keyboardLayout : '87';
+  const paintLayout = (layout) => {
+    for (const b of layoutBtns) b.classList.toggle('on', b.dataset.layout === layout);
+  };
+  paintLayout(initLayout);
+  if (aiSyncBox) aiSyncBox.checked = saved.aiSync !== false;
+  const hp = saved.hp || {};
+  if (hpEnabledBox) hpEnabledBox.checked = !!hp.enabled;
+  if (hpModelSel) hpModelSel.value = hp.model || 'airpodsMax';
+  fillHpVariants(hpModelSel ? hpModelSel.value : 'airpodsMax', hp.variant);
+
+  if (aiSyncBox) {
+    aiSyncBox.addEventListener('change', () => {
+      writeSaved({ aiSync: aiSyncBox.checked });
+      sendPref(aiSyncBox.checked ? 'pref:aiSync:on' : 'pref:aiSync:off');
+    });
+  }
+  for (const b of layoutBtns) {
+    b.addEventListener('click', () => {
+      paintLayout(b.dataset.layout);
+      writeSaved({ keyboardLayout: b.dataset.layout });
+      sendPref('pref:layout:' + b.dataset.layout);
+    });
+  }
+  const syncHp = (persistAndSend) => {
+    if (!hpModelSel || !hpEnabledBox) return;
+    const model = hpModelSel.value;
+    const variant = hpVariantSel && !hpVariantSel.hidden ? hpVariantSel.value : null;
+    if (persistAndSend) {
+      writeSaved({ hp: { enabled: hpEnabledBox.checked, model, variant } });
+      sendPref(hpEnabledBox.checked ? `pref:hp:on:${model}${variant ? ':' + variant : ''}` : 'pref:hp:off');
+    }
+  };
+  if (hpEnabledBox) hpEnabledBox.addEventListener('change', () => syncHp(true));
+  if (hpModelSel) hpModelSel.addEventListener('change', () => {
+    fillHpVariants(hpModelSel.value, null);
+    syncHp(true);
+  });
+  if (hpVariantSel) hpVariantSel.addEventListener('change', () => syncHp(true));
 }

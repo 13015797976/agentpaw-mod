@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN" data-expand="right">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>一二布布互动菜单</title>
+</head>
+<body>
+  <!-- DOM 结构对齐上游 pet-menu.html（保留 petMenu.ts 依赖的全部 id 与 data 属性）。
+       根菜单把「开启鼠标穿透/退出」换为 AgentPaw 常用项：详情面板、隐私模式、收起桌宠。 -->
+  <div class="menu-stage" id="menu-stage" style="visibility: hidden">
+    <div role="menu" aria-label="桌宠快捷菜单" class="menu-panel menu-root" id="menu-root">
+      <button role="menuitem" type="button" data-action="settings">设置…</button>
+      <hr>
+      <button role="menuitem" type="button" data-action="switchCharacter" id="switch-character">让布布交班</button>
+      <button role="menuitem" type="button" class="has-submenu" id="interact-trigger" aria-haspopup="menu" aria-expanded="false">
+        <span>互动</span>
+        <span class="submenu-arrow" aria-hidden="true">▸</span>
+      </button>
+      <button role="menuitem" type="button" data-action="panel">详情面板</button>
+      <button role="menuitem" type="button" data-action="privacy">隐私模式</button>
+      <button role="menuitem" type="button" data-action="pause" id="pause">暂停键鼠响应</button>
+      <hr>
+      <button role="menuitem" type="button" data-action="hide">收起桌宠</button>
+    </div>
+
+    <div role="menu" aria-label="互动分类" class="menu-panel menu-level-2" id="submenu-interact" hidden>
+      <button role="menuitem" type="button" class="has-submenu" data-category="eat" aria-haspopup="menu" aria-expanded="false">
+        <span>吃点啥</span>
+        <span class="submenu-arrow" aria-hidden="true">▸</span>
+      </button>
+      <button role="menuitem" type="button" class="has-submenu" data-category="drink" aria-haspopup="menu" aria-expanded="false">
+        <span>喝点啥</span>
+        <span class="submenu-arrow" aria-hidden="true">▸</span>
+      </button>
+      <button role="menuitem" type="button" class="has-submenu" data-category="do" aria-haspopup="menu" aria-expanded="false">
+        <span>做点啥</span>
+        <span class="submenu-arrow" aria-hidden="true">▸</span>
+      </button>
+    </div>
+
+    <div role="menu" aria-label="吃点啥" class="menu-panel menu-level-3" id="submenu-eat" data-category-panel="eat" hidden>
+      <button role="menuitem" type="button" data-interact="noodle">吃泡面</button>
+      <button role="menuitem" type="button" data-interact="drumstick">吃鸡腿</button>
+      <button role="menuitem" type="button" data-interact="cookie">吃饼干</button>
+    </div>
+
+    <div role="menu" aria-label="喝点啥" class="menu-panel menu-level-3" id="submenu-drink" data-category-panel="drink" hidden>
+      <button role="menuitem" type="button" data-interact="tea">喝热茶</button>
+      <button role="menuitem" type="button" data-interact="boba">喝珍珠奶茶</button>
+      <button role="menuitem" type="button" data-interact="cola">喝可乐</button>
+    </div>
+
+    <div role="menu" aria-label="做点啥" class="menu-panel menu-level-3" id="submenu-do" data-category-panel="do" hidden>
+      <button role="menuitem" type="button" data-interact="headStack">叠叠乐</button>
+      <button role="menuitem" type="button" data-interact="cheekRub">揉脸</button>
+      <button role="menuitem" type="button" data-interact="stretch">伸懒腰</button>
+      <button role="menuitem" type="button" data-interact="whistle">吹口哨</button>
+      <button role="menuitem" type="button" data-interact="makeup" id="exclusive-interact">补妆</button>
+    </div>
+
+    <div role="menu" aria-label="角色互动" class="menu-panel menu-level-2" id="submenu-custom-interact" hidden></div>
+  </div>
+  <script src="yier-menu.js"></script>
+</body>
+</html>

@@ -483,7 +483,12 @@ const fmtTotalCny = (usdPart, pointsPart, digits) => (window.AgentPawMoney && wi
 // blur 处理器当成「用户点到别处」——否则 openRadial 收 hover 卡的 blur 会把
 // 刚要打开的菜单打掉（表现：右键要点两次才出菜单）。
 let selfBlurAt = 0;
+let windowBlurring = false;
 function blurPetWindow() {
+  // 窗口正在失焦（例如焦点正交给右键互动菜单或用户点到了外部窗口）时，
+  // 绝不能再调 w.blur()：否则 hovercard 等弹层的「关闭时归还焦点」会把
+  // 刚拿到焦点的目标窗口焦点搅掉，导致右键菜单弹出即闪退。
+  if (windowBlurring || !document.hasFocus()) return;
   selfBlurAt = Date.now();
   try { window.pet.blurPet(); } catch {}
 }
@@ -1370,15 +1375,17 @@ function peekAgentLabel(agent) {
       return window.AgentPawAgents.shortLabel(agent);
     }
   } catch {}
-  return ({ claude: 'Claude', codex: 'Codex', trae: 'TRAE', traework: 'TraeWork', workbuddy: 'WorkBuddy', opencode: 'opencode', zcode: 'ZCode', dsh: 'DSH' })[agent] || 'AI';
+  return ({ claude: 'Claude', codex: 'Codex', trae: 'TRAE', traework: 'TRAE', workbuddy: 'WorkBuddy', workbuddyai: 'WorkBuddy AI', opencode: 'opencode', zcode: 'ZCode', dsh: 'DSH' })[agent] || 'AI';
 }
 
-// ---------- 工具徽标 / hover 卡（展示名册：WorkBuddy / TraeWork / TRAE / ZCode） ----------
-const FALLBACK_DISPLAY_TOOLS = ['workbuddy', 'traework', 'trae', 'zcode', 'dsh'];
+// ---------- 工具徽标 / hover 卡（TRAE + TraeWork 合并；按需显示） ----------
+const MERGED_TRAE_KEY = 'trae';
+const FALLBACK_DISPLAY_TOOLS = ['workbuddy', 'workbuddyai', 'trae', 'zcode', 'dsh'];
 function displayToolKeys() {
   try {
     if (window.AgentPawAgents && Array.isArray(window.AgentPawAgents.DISPLAY_TOOLS)) {
-      return window.AgentPawAgents.DISPLAY_TOOLS;
+      // traework 与 trae 官网已合并，对外只显示一枚 TRAE 标签（避免 TraeWork + TRAE 重复）
+      return window.AgentPawAgents.DISPLAY_TOOLS.filter((k) => k !== 'traework');
     }
   } catch {}
   return FALLBACK_DISPLAY_TOOLS;
@@ -1407,8 +1414,11 @@ function toolStateLabel(st) {
   return t(SESS_META_KEY[st] || 'state.idle');
 }
 function toolSessions(stats, key) {
+  const matchAgent = key === MERGED_TRAE_KEY
+    ? (a) => a === 'trae' || a === 'traework'
+    : (a) => a === key;
   return ((stats && stats.sessions) || []).filter(
-    (s) => s && s.agent === key && !s.headless && s.state !== 'sleeping',
+    (s) => s && matchAgent(s.agent) && !s.headless && s.state !== 'sleeping',
   );
 }
 // 干活中的工具名列表（胶囊文案用），按展示名册顺序
@@ -2431,12 +2441,20 @@ function renderContextCapsule(s) {
   catVisible = showCat;
   const showStatus = display.showStatus !== false;
   const showQuota = display.showQuota !== false;
-  const showTokens = display.showTokens === true;
+  const showTokensPref = display.showTokens === true;
   const showCost = display.showCost === true;
+  // 0 tokens 自动隐藏：纯积分/额度消耗日 today.tokens 为 0，不再挂一个「0 tokens」；
+  // 一旦产生真实 token 消耗（如自建模型 API）再自动显示。设置开关仍是总闸门。
+  const usage = typeof petInsights.usage === 'function' ? petInsights.usage(s) : {
+    rounds: Number(s.today && (s.today.messages || s.today.msgs)) || 0,
+    tokens: Number(s.today && s.today.tokens) || 0,
+    cost: Number(s.today && s.today.cost) || 0,
+  };
+  const showTokens = showTokensPref && usage.tokens > 0;
   // 空闲期每 4s 推一次快照、活跃期 300ms 防抖：绝大多数推送内容没变，按值
   // 差异化写入，没变就不动 DOM（写入会打断文本选择并触发重排）。返回 changed
   // 供调用方决定是否重测窗口宽度；显隐开关单独做签名，变了才应用。
-  const displaySig = [showCat, showStatus, showQuota, showTokens, showCost].join('|');
+  const displaySig = [showCat, showStatus, showQuota, showTokensPref, showCost, showTokens].join('|');
   let changed = chip.dataset.displaySig !== displaySig;
   chip.dataset.displaySig = displaySig;
   if (changed) {
@@ -2526,11 +2544,6 @@ function renderContextCapsule(s) {
   if (purrPaydayUntil && !purrEnvironmentClear(s)) clearPurrPayday();
 
   const info = petInsights.context(s, { sleepMs: IDLE_SLEEP_MS });
-  const usage = typeof petInsights.usage === 'function' ? petInsights.usage(s) : {
-    rounds: Number(s.today && (s.today.messages || s.today.msgs)) || 0,
-    tokens: Number(s.today && s.today.tokens) || 0,
-    cost: Number(s.today && s.today.cost) || 0,
-  };
   const detail = [showTokens ? `${compactTokens(usage.tokens)} tokens` : '',
     showCost ? `API 等价估算 ${fmtCny(usage.cost)}` : ''].filter(Boolean).join(' · ');
   let label = '';
@@ -2639,6 +2652,9 @@ function applyStats(s) {
     if (actionPopOpen) closeActionPop();
   }
   lastStats = s;
+  if (isYierCharacter() && window.YierBridge && typeof window.YierBridge.pushAiState === 'function') {
+    try { window.YierBridge.pushAiState(s); } catch {}
+  }
   const wantScale = s.chipDisplay && Number(s.chipDisplay.petScale);
   if (Number.isFinite(wantScale) && wantScale > 0 && wantScale !== petScaleApplied) applyPetScale(wantScale);
   renderContextCapsule(s); // 内容变化时内部自行 fitRestingFrame
@@ -2693,32 +2709,52 @@ window.pet.onXiabanSchedule((schedule) => applyXiabanSchedule(schedule));
 if (window.pet.onPetAssets) window.pet.onPetAssets((catalog) => applyPetAssetCatalog(catalog));
 window.pet.onStats(applyStats);
 
+// 常驻标签「在用才显示」：有忙碌/等待/异常会话立即显示；刚完成（done）保留 2 分钟
+// 便于看到收尾结果；纯历史 idle 或超时完成一律隐藏。全部不活跃时整行收起不占高度。
+const BADGE_DONE_VISIBLE_MS = 2 * 60 * 1000;
+const BADGE_BUSY_STATES = new Set(['waiting', 'needsinput', 'error', 'working', 'juggling', 'sweeping', 'thinking', 'loafing']);
+function isToolBadgeVisible(mine) {
+  if (!mine || !mine.length) return false;
+  for (const s of mine) {
+    if (s && BADGE_BUSY_STATES.has(s.state)) return true;
+  }
+  for (const s of mine) {
+    if (s && s.state === 'idle' && s.badge === 'done' && (Number(s.idleMs) || 0) < BADGE_DONE_VISIBLE_MS) return true;
+  }
+  return false;
+}
+
 function renderSessions(sessions) {
-  // 工具徽标行（2C）：每个工具一枚徽标 [WB][TW][T][Z]，颜色 = 该工具当前状态。
-  // 逐会话明细在 hover 卡 / 左键速览里看，这里只要「谁在干活」一眼可见。
-  // 徽标内容完全由各工具聚合状态决定：状态没变就不重建（重建会让徽章上的
-  // dotPulse/dotThink 动画每拍从头播，看起来在闪烁）。返回是否有变化。
+  // 工具徽标行：只画当前在用的工具（TRAE 与 TraeWork 已合并成一枚）。
+  // 状态没变就不重建（重建会让徽章上的 dotPulse/dotThink 动画每拍从头播）。
   const all = sessions || [];
   const keys = displayToolKeys();
-  const sig = keys.map((key) =>
-    aggregateToolState(all.filter((s) => s && s.agent === key && isBaseVisibleSession(s)))
-  ).join('|');
+  const shown = [];
+  for (const key of keys) {
+    const matchAgent = key === MERGED_TRAE_KEY
+      ? (a) => a === 'trae' || a === 'traework'
+      : (a) => a === key;
+    const mine = all.filter((s) => s && matchAgent(s.agent) && isBaseVisibleSession(s));
+    if (isToolBadgeVisible(mine)) shown.push({ key, st: aggregateToolState(mine) });
+  }
+  const sig = shown.map((it) => it.key + ':' + it.st).join('|');
+  const nextDisplay = shown.length ? '' : 'none';
   if (sessionsEl.dataset.sig === sig) {
+    if (sessionsEl.style.display !== nextDisplay) sessionsEl.style.display = nextDisplay;
     if (propEl && propEl.classList.contains('on')) positionProp();
     return false;
   }
   sessionsEl.dataset.sig = sig;
   sessionsEl.innerHTML = '';
-  for (const key of keys) {
-    const mine = all.filter((s) => s && s.agent === key && isBaseVisibleSession(s));
-    const st = aggregateToolState(mine);
+  sessionsEl.style.display = nextDisplay;
+  for (const { key, st } of shown) {
     const b = document.createElement('span');
     b.className = 'tool-badge ' + st;
     const dot = document.createElement('i');
     dot.className = 'tb-dot';
     dot.setAttribute('aria-hidden', 'true');
     b.appendChild(dot);
-    b.appendChild(document.createTextNode(peekAgentLabel(key))); // 全称小字，不用 WB/TW 缩写
+    b.appendChild(document.createTextNode(peekAgentLabel(key))); // 全称小字，不用缩写
     const tip = `${peekAgentLabel(key)} · ${toolStateLabel(st)}`;
     b.title = tip;
     b.setAttribute('aria-label', tip);
@@ -2727,6 +2763,10 @@ function renderSessions(sessions) {
   if (propEl && propEl.classList.contains('on')) positionProp();
   return true;
 }
+// done 徽标 2 分钟到期后，即使快照暂停推送也准时收起
+setInterval(() => {
+  if (lastStats && renderSessions(lastStats.sessions || [])) fitRestingFrame();
+}, 15000);
 
 // ---------- hover 卡（3B）：鼠标停留 300ms 弹出，逐工具展示谁在干活 ----------
 const HOVER_OPEN_DELAY_MS = 180;
@@ -3084,10 +3124,12 @@ function attachDrag(el, options = {}) {
   el.addEventListener('pointerup', (e) => finishDrag(el, e, false));
   el.addEventListener('pointercancel', (e) => finishDrag(el, e, true));
   el.addEventListener('lostpointercapture', (e) => finishDrag(el, e, true));
-  // 右键 = 泡泡菜单
+  // 右键：一二布布交给官方互动菜单（canvas contextmenu 会触发 open_pet_menu）；
+  // 其它角色保持 AgentPaw 泡泡菜单；猫隐藏时胶囊右键仍保留泡泡菜单方便找回桌宠。
   el.addEventListener('contextmenu', (e) => {
     if (options.hiddenOnly && catVisible) return;
     e.preventDefault();
+    if (isYierCharacter() && !options.hiddenOnly) return;
     toggleRadial();
   });
 }
@@ -3477,13 +3519,19 @@ function toggleRadial() {
 // 点遮罩空白处关闭
 radial.addEventListener('click', () => closeRadial());
 window.addEventListener('blur', () => {
-  // 自伤 blur（收弹层时自己触发的归还焦点）不走关闭逻辑，见 blurPetWindow
-  if (Date.now() - selfBlurAt < 400) return;
-  if (actionPopOpen) closeActionPop();
-  if (radialOpen) closeRadial();
-  if (peekOpen) closePeek();
-  if (hoverOpen) closeHoverCard();
-  if (quotaPopoverOpen) closeQuotaPopover();
+  windowBlurring = true;
+  try {
+    // 自伤 blur（收弹层时自己触发的归还焦点）不走关闭逻辑，见 blurPetWindow
+    if (Date.now() - selfBlurAt < 400) return;
+    if (actionPopOpen) closeActionPop();
+    if (radialOpen) closeRadial();
+    if (peekOpen) closePeek({ keepFocus: true });
+    if (hoverOpen) closeHoverCard();
+    if (quotaPopoverOpen) closeQuotaPopover({ keepFocus: true });
+  } finally {
+    // 留一拍给关闭动画与异步回调，期间 blurPetWindow 一律放行前检查 hasFocus
+    setTimeout(() => { windowBlurring = false; }, 300);
+  }
 });
 
 // ---------- 初始化 ----------
@@ -3625,9 +3673,17 @@ window.addEventListener('resize', () => requestAnimationFrame(() => {
   }
   window.YierBridge.applyVariant = applyYierVariant;
 
-  // 设置面板「互动预览」手动触发：转发给 bundle 的 idle 状态机。
+  // 设置面板「互动预览」+ 右键互动菜单动作分发。
   if (window.pet && typeof window.pet.onYierAction === 'function') {
     window.pet.onYierAction((kind) => {
+      if (kind === 'menu:settings') { openPetSettings(); return; }
+      if (kind === 'menu:panel') { window.pet.openPanel(AGENT); return; }
+      if (kind === 'menu:privacy') { togglePrivacyMode(); return; }
+      if (kind === 'menu:collapse') {
+        if (window.pet.openHideMenu) window.pet.openHideMenu();
+        else window.pet.closePet();
+        return;
+      }
       if (typeof bridge.trigger === 'function') bridge.trigger(kind);
     });
   }

@@ -255,12 +255,21 @@
                 <button type="button" class="yier-variant-btn" data-variant="布布" role="radio">布布</button>
               </div>
             </div>
-            <!-- 一二布布专属：手动触发待机互动（Canvas 动画由 bundle 内部状态机播放） -->
+            <!-- 一二布布专属：手动触发互动 + v0.2 新功能（AI 联动 / 键盘布局 / 耳机配饰） -->
             <div id="yier-actions" class="yier-actions" hidden>
-              <span class="yier-actions-label">互动预览</span>
+              <span class="yier-actions-label">吃喝小铺</span>
               <div class="yier-actions-grid">
                 <button type="button" class="yier-action-btn" data-action="tea">喝热茶</button>
                 <button type="button" class="yier-action-btn" data-action="boba">喝珍珠奶茶</button>
+                <button type="button" class="yier-action-btn" data-action="cola">喝可乐</button>
+                <button type="button" class="yier-action-btn" data-action="noodle">吃泡面</button>
+                <button type="button" class="yier-action-btn" data-action="drumstick">吃鸡腿</button>
+                <button type="button" class="yier-action-btn" data-action="cookie">吃饼干</button>
+              </div>
+              <span class="yier-actions-label">日常互动</span>
+              <div class="yier-actions-grid">
+                <button type="button" class="yier-action-btn" data-action="cheekRub">揉脸</button>
+                <button type="button" class="yier-action-btn" data-action="headStack">叠叠乐</button>
                 <button type="button" class="yier-action-btn" data-action="stretch">伸懒腰</button>
                 <button type="button" class="yier-action-btn" data-action="whistle">吹口哨</button>
                 <button type="button" class="yier-action-btn" data-action="makeup" data-character="一二">一二补妆</button>
@@ -269,7 +278,48 @@
                 <button type="button" class="yier-action-btn" data-action="sleep">打瞌睡</button>
                 <button type="button" class="yier-action-btn" data-action="fishing">摸鱼钓鱼</button>
               </div>
-              <p class="yier-actions-hint">点一下桌宠立刻播放；闲置时它也会按自己的节奏随机出现这些动作。捏脸、揉头直接用鼠标在桌宠身上操作。</p>
+              <span class="yier-actions-label">AI 反应预览（新）</span>
+              <div class="yier-actions-grid">
+                <button type="button" class="yier-action-btn" data-action="aiThink">思考</button>
+                <button type="button" class="yier-action-btn" data-action="aiType">敲代码</button>
+                <button type="button" class="yier-action-btn" data-action="aiRaise">举手提醒</button>
+                <button type="button" class="yier-action-btn" data-action="aiCelebrate">庆祝</button>
+                <button type="button" class="yier-action-btn" data-action="aiCrazy">抓狂</button>
+              </div>
+              <p class="yier-actions-hint">点一下桌宠立刻播放；闲置时也会按自己的节奏随机出现。捏脸、揉头可直接用鼠标在桌宠身上操作。</p>
+
+              <div class="yier-prefs">
+                <div class="yier-pref-row">
+                  <label class="yier-pref-check">
+                    <input type="checkbox" id="yier-ai-sync" checked />
+                    <span>跟随 AI 任务自动做动作</span>
+                  </label>
+                </div>
+                <p class="yier-actions-hint">开启后：开始干活会思考、持续干活敲代码、等你授权时举手、完成时庆祝、异常时抓狂。你打字时它不抢键盘。</p>
+
+                <div class="yier-pref-row">
+                  <span class="yier-pref-name">键盘布局</span>
+                  <div id="yier-layout-btns" class="yier-variant-options" role="radiogroup" aria-label="键盘布局">
+                    <button type="button" class="yier-variant-btn" data-layout="87">87 键</button>
+                    <button type="button" class="yier-variant-btn" data-layout="98">98 键</button>
+                    <button type="button" class="yier-variant-btn" data-layout="104">104 键</button>
+                    <button type="button" class="yier-variant-btn" data-layout="108">108 键</button>
+                  </div>
+                </div>
+
+                <div class="yier-pref-row yier-pref-wrap">
+                  <label class="yier-pref-check">
+                    <input type="checkbox" id="yier-hp-enabled" />
+                    <span>戴耳机</span>
+                  </label>
+                  <select id="yier-hp-model" class="yier-pref-select" aria-label="耳机型号">
+                    <option value="airpodsMax">BearPods Max（头戴）</option>
+                    <option value="earPods">BearPods（入耳）</option>
+                    <option value="beihaiBear">北海巨熊（头戴）</option>
+                  </select>
+                  <select id="yier-hp-variant" class="yier-pref-select" aria-label="耳机配色"></select>
+                </div>
+              </div>
             </div>
             <div class="character-create">
               <label for="character-name">新角色名称</label>

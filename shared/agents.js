@@ -44,6 +44,12 @@ const AGENTS = {
     short: 'WorkBuddy',
     badge: 'WB',
   },
+  workbuddyai: {
+    id: 'workbuddy-ai',         // session agentId stamped by workbuddy-ai-hook.js（国际版 WorkBuddy AI）
+    label: 'WorkBuddy AI',
+    short: 'WorkBuddy AI',
+    badge: 'WA',
+  },
   opencode: {
     id: 'opencode',             // session agentId stamped by opencode-plugin.js
     label: 'opencode',
@@ -68,7 +74,10 @@ const AGENTS = {
 // 展示名册（用户选定，2026-09-24）：桌宠的状态展示/完成提示只覆盖这 4 个工具，
 // 其余来源（claude / codex / opencode）继续上报但不出现在桌宠任何界面里。
 // 2026-10-19 加入 DSH（用户要求接入）。
-const DISPLAY_TOOLS = ['workbuddy', 'traework', 'trae', 'zcode', 'dsh'];
+// 2026-12-24：加入 workbuddyai（WorkBuddy 国际版）。traework 保留在后端名册里
+// 以便完成提醒/事件过滤继续生效；桌宠标签行的合并（trae + traework）与按需显隐
+// 由 renderer/pet.js 的展示层负责。
+const DISPLAY_TOOLS = ['workbuddy', 'workbuddyai', 'traework', 'trae', 'zcode', 'dsh'];
 
 const SHORT_KEYS = Object.keys(AGENTS);
 

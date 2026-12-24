@@ -17,6 +17,7 @@ const RUNTIME_FILES = Object.freeze([
   'hook/agentpaw-hook.js',
   'hook/trae-hook.js',
   'hook/workbuddy-hook.js',
+  'hook/workbuddy-ai-hook.js',
   'hook/zcode-hook.js',
   'backend/hook-common.js',
   'backend/zcode-db.js',

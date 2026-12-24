@@ -16,6 +16,7 @@ const path = require('path');
 const cc = require('./hookinstall');
 const trae = require('./trae-hookinstall');
 const workbuddy = require('./workbuddy-hookinstall');
+const workbuddyAi = require('./workbuddy-ai-hookinstall');
 const opencode = require('./opencode-install');
 const zcode = require('./zcode-hookinstall');
 const hookRuntime = require('./hook-runtime');
@@ -26,6 +27,7 @@ const INSTALLERS = [
   cc,
   trae,
   workbuddy,
+  workbuddyAi,
   opencode,
   zcode,
 ];

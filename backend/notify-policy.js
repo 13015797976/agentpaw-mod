@@ -62,16 +62,19 @@ const BLOCKING_MESSAGE_RE =
 //   unknown : verdict when neither the type nor the message identifies the kind.
 //             Always 'blocking' — a spurious 「等你回复」 is annoying, a swallowed
 //             one loses work.
-const AGENT_NOTIFY = {
-  workbuddy: {
-    types: {
-      permission_prompt: BLOCKING,
-      elicitation_dialog: BLOCKING,
-      idle_prompt: IDLE,
-      auth_success: INFO,
-    },
-    unknown: BLOCKING,
+const WORKBUDDY_NOTIFY = {
+  types: {
+    permission_prompt: BLOCKING,
+    elicitation_dialog: BLOCKING,
+    idle_prompt: IDLE,
+    auth_success: INFO,
   },
+  unknown: BLOCKING,
+};
+
+const AGENT_NOTIFY = {
+  workbuddy: WORKBUDDY_NOTIFY,
+  workbuddyai: WORKBUDDY_NOTIFY,
   claude: { types: null, unknown: BLOCKING },
   trae: { types: null, unknown: BLOCKING },
   traework: { types: null, unknown: BLOCKING },
